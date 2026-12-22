@@ -26,20 +26,23 @@ function appOf(path) {
 
 const bySlug = apps => new Map(apps.map(app => [app.slug, JSON.stringify(app)]));
 
-// changes: [{ status, path }]. apps: { before, after }, the entries of public/apps.json on each side (null when absent).
+// changes: [{ status, path, mode }], mode being the git mode after the change. apps: { before, after }, the entries of public/apps.json on each side (null when absent).
 export function decide(changes, apps = { before: null, after: null }) {
   if (changes.some(({ path }) => appOf(path) === null)) return { code: 0, message: OWNED_MESSAGE };
 
   const slugs = new Set();
   const problems = [];
-  for (const { status, path } of changes) {
+  for (const { status, path, mode } of changes) {
     const app = appOf(path);
+    // A symbolic link would publish whatever it points to on the build machine.
+    if (status !== 'D' && mode !== '100644') problems.push(`not a plain file (mode ${mode}): ${path}`);
     if (app === false) problems.push(`not an app file: ${path}`);
     else if (app === 'apps.json') {
       if (status === 'D') problems.push('public/apps.json deleted');
     } else {
       slugs.add(app);
       if (status === 'D' && path === `public/${app}/index.html`) problems.push(`app deleted: ${app}`);
+      if (status === 'D' && path === `tests/apps/${app}.spec.js`) problems.push(`app test deleted: ${app}`);
     }
   }
 
@@ -72,12 +75,14 @@ function readApps(ref) {
 }
 
 function main() {
-  const changes = git('-c', 'core.quotePath=false', 'diff', '--name-status', '--no-renames', 'HEAD^1', 'HEAD')
+  const changes = git('-c', 'core.quotePath=false', 'diff', '--raw', '--no-renames', 'HEAD^1', 'HEAD')
     .split('\n')
     .filter(Boolean)
     .map(line => {
-      const [status, path] = line.split('\t');
-      return { status: status[0], path };
+      // ":<old mode> <new mode> <old sha> <new sha> <status>\t<path>"
+      const [info, path] = line.split('\t');
+      const [, mode, , , status] = info.split(' ');
+      return { status: status[0], path, mode };
     });
   let apps;
   try {

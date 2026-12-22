@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decide, OWNED_MESSAGE } from '../scripts/scope.mjs';
 
-const change = (status, path) => ({ status, path });
+const change = (status, path, mode = '100644') => ({ status, path, mode });
 const entry = slug => ({ slug, name: slug, description: slug });
 const apps = (before, after) => ({ before: before.map(entry), after: after.map(entry) });
 
@@ -45,6 +45,14 @@ test('app deleted', () => {
 
 test('a file removed inside an app is fine', () => {
   assert.equal(decide([change('D', 'public/clock/old.png')]).code, 0);
+});
+
+test('the test of an app deleted', () => {
+  assert.match(decide([change('D', 'tests/apps/clock.spec.js')]).message, /app test deleted/);
+});
+
+test('a symbolic link or an executable is refused', () => {
+  for (const mode of ['120000', '100755', '160000']) assert.equal(decide([change('A', 'public/clock/x', mode)]).code, 1, mode);
 });
 
 test('apps.json that loses an entry', () => {

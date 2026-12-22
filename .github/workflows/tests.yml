@@ -1,7 +1,9 @@
 name: tests
 
 on:
+  # Only PRs to main: checked against another branch, a commit would keep a green check that means nothing for main.
   pull_request:
+    branches: [main]
   push:
     branches: [main]
 
@@ -23,6 +25,10 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node scripts/scope.mjs
       - run: npm ci --ignore-scripts
-      - run: node --test
+      - run: node --test tests/scope.test.mjs
       - run: npx playwright install --with-deps chromium webkit
-      - run: npx playwright test
+      # An app test is code of the PR: loaded with the shared tests, it could switch them off. So they run alone first.
+      - name: Shared tests
+        run: npx playwright test tests/base.spec.js tests/home.spec.js tests/modele.spec.js
+      - name: Tests of the apps
+        run: npx playwright test tests/apps/ --pass-with-no-tests

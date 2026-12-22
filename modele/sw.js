@@ -1,9 +1,9 @@
 // Offline shell for /__SLUG__/. Every app shares one origin, so this worker only touches
-// the caches whose name starts with "__SLUG__-" and only answers requests under /__SLUG__/.
+// the caches whose name starts with "__SLUG__:" and only answers requests under /__SLUG__/.
 // Network first, cache as a fallback: a new deploy shows up on the next load, no version to bump.
 // shortcut: no network timeout (a very slow connection waits instead of using the cache), add one if it hurts.
 const SCOPE = '/__SLUG__/';
-const PREFIX = '__SLUG__-';
+const PREFIX = '__SLUG__:'; // ":" cannot be in a slug, so "dice:" never matches the caches of "dice-2"
 const CACHE = PREFIX + 'files';
 const FILES = [SCOPE, SCOPE + 'manifest.webmanifest', SCOPE + 'icon.svg', SCOPE + 'icon-192.png', SCOPE + 'icon-512.png', SCOPE + 'apple-touch-icon.png'];
 

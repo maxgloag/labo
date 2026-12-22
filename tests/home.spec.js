@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
 const apps = JSON.parse(readFileSync(new URL('../public/apps.json', import.meta.url), 'utf8'));
@@ -11,6 +11,12 @@ test('apps.json and the folders of public/ match exactly', () => {
     expect(typeof app.description === 'string' && app.description.trim() !== '', `${app.slug}: description`).toBe(true);
   }
   expect(apps.map(app => app.slug).sort()).toEqual(folders.sort());
+});
+
+test('no file is over the 25 MiB limit of Cloudflare', () => {
+  const dir = new URL('../public/', import.meta.url);
+  const tooBig = readdirSync(dir, { recursive: true }).filter(file => statSync(new URL(file, dir)).size > 25 * 1024 * 1024);
+  expect(tooBig).toEqual([]);
 });
 
 test('the home page lists every app', async ({ page }) => {

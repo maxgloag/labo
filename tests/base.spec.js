@@ -1,6 +1,6 @@
 // Rules every app must follow, checked on each folder of public/ and on the model (served as "modele-essai").
 // Tests tagged @webkit also run in WebKit; the others in Chromium only.
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
 const apps = [
@@ -93,29 +93,37 @@ for (const slug of apps) {
         indexedDB: (await indexedDB.databases()).map(database => database.name),
       }));
       for (const key of [...names.localStorage, ...names.sessionStorage]) expect(key, 'storage key').toMatch(new RegExp(`^${slug}:`));
-      for (const name of names.caches) expect(name, 'cache name').toMatch(new RegExp(`^${slug}-`));
-      for (const name of names.indexedDB) expect(name, 'IndexedDB name').toMatch(new RegExp(`^${slug}`));
+      for (const name of names.caches) expect(name, 'cache name').toMatch(new RegExp(`^${slug}:`));
+      for (const name of names.indexedDB) expect(name, 'IndexedDB name').toMatch(new RegExp(`^${slug}:`));
       expect(names.caches.length, 'the service worker caches the app shell').toBeGreaterThan(0);
+    });
+
+    // clear() wipes the data of every app: they all share one origin.
+    test('never clears the whole storage', () => {
+      const dir = new URL(slug === 'modele-essai' ? '../modele/' : `../public/${slug}/`, import.meta.url);
+      for (const file of readdirSync(dir, { recursive: true }).filter(file => /\.(html|m?js)$/.test(file))) {
+        expect(readFileSync(new URL(file, dir), 'utf8'), file).not.toMatch(/(local|session)Storage\s*\.\s*clear\s*\(/);
+      }
     });
 
     test('the service worker leaves the caches and keys of other apps alone', async ({ page, baseURL }) => {
       // Seed from a page of the same origin that has no service worker.
       await page.goto('/apps.json');
-      await page.evaluate(async () => {
+      // The second one belongs to an app whose slug starts with this one.
+      const foreign = ['foreign:files', `${slug}-2:files`];
+      await page.evaluate(async names => {
         localStorage.setItem('foreign:key', 'kept');
-        await (await caches.open('foreign-files')).put('/foreign/', new Response('kept'));
-      });
+        for (const name of names) await (await caches.open(name)).put('/foreign/', new Response('kept'));
+      }, foreign);
       await open(page, baseURL, slug);
       await swReady(page);
       await page.reload();
-      const state = await page.evaluate(async () => ({
+      const state = await page.evaluate(async names => ({
         key: localStorage.getItem('foreign:key'),
-        caches: await caches.keys(),
-        body: await (await (await caches.open('foreign-files')).match('/foreign/'))?.text(),
-      }));
+        bodies: await Promise.all(names.map(async name => (await (await caches.open(name)).match('/foreign/'))?.text())),
+      }), foreign);
       expect(state.key).toBe('kept');
-      expect(state.caches).toContain('foreign-files');
-      expect(state.body).toBe('kept');
+      expect(state.bodies).toEqual(['kept', 'kept']);
     });
 
     test('reloads offline', async ({ page, baseURL, context }) => {
