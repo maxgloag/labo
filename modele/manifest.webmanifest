@@ -1,0 +1,18 @@
+{
+  "id": "/__SLUG__/",
+  "name": "__NAME__",
+  "short_name": "__NAME__",
+  "description": "__DESCRIPTION__",
+  "lang": "fr",
+  "start_url": "/__SLUG__/",
+  "scope": "/__SLUG__/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14161a",
+  "theme_color": "#2f6f4f",
+  "icons": [
+    { "src": "/__SLUG__/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/__SLUG__/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/__SLUG__/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

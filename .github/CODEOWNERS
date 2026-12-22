@@ -1,0 +1,20 @@
+# The last matching pattern wins, so the order below matters.
+# GitHub reads this file from the base branch (main), so a PR cannot change its own rules.
+
+# Everything belongs to the owner by default.
+* @maxgloag
+
+# Apps are open: no owner means no owner review is required (a pattern with no owner clears ownership).
+# That is how a PR that only touches one app can be merged automatically once the tests pass.
+/public/
+
+# ...except the files directly in public/ (home page, 404, _headers): these stay owned.
+# "*" does not cross folders in CODEOWNERS, so public/<app>/ stays open.
+/public/* @maxgloag
+
+# The app list is edited by every new app: open too.
+/public/apps.json
+
+# Each app has its own test, tests/apps/<app>.spec.js: open too.
+# scripts/scope.mjs refuses anything else in this folder, and a change outside one app.
+/tests/apps/
