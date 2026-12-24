@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Petites applis autonomes de Maxime.">
+<title>Labo</title>
+<style>
+  :root { --bg: #f7f7f5; --fg: #1b1d21; --muted: #5d636d; --card: #fff; --line: #dcdde0; --link: #1a5fb4; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14161a; --fg: #ecedef; --muted: #9aa0aa; --card: #1d2026; --line: #2f333b; --link: #8ab4f8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+  h1 { margin: 0 0 .25rem; font-size: 1.75rem; }
+  .lead, #empty, #error { color: var(--muted); }
+  ul { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: .75rem; }
+  a.app { display: block; padding: 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem;
+    color: inherit; text-decoration: none; }
+  a.app:hover, a.app:focus-visible { border-color: var(--link); outline: none; }
+  .name { display: block; font-weight: 600; color: var(--link); }
+  .description { display: block; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Labo</h1>
+  <p class="lead">Petites applis qui marchent toutes seules, même sans réseau.</p>
+  <ul id="apps"></ul>
+  <p id="empty" hidden>Aucune appli pour le moment.</p>
+  <p id="error" hidden>Impossible de charger la liste des applis.</p>
+</main>
+<script type="module">
+  const list = document.getElementById('apps');
+  try {
+    const response = await fetch('/apps.json');
+    if (!response.ok) throw new Error(String(response.status));
+    const apps = await response.json();
+    for (const app of apps) {
+      const link = document.createElement('a');
+      link.className = 'app';
+      link.href = `/${encodeURIComponent(app.slug)}/`;
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = app.name;
+      const description = document.createElement('span');
+      description.className = 'description';
+      description.textContent = app.description;
+      link.append(name, description);
+      const item = document.createElement('li');
+      item.append(link);
+      list.append(item);
+    }
+    document.getElementById('empty').hidden = apps.length > 0;
+  } catch {
+    document.getElementById('error').hidden = false;
+  }
+</script>
+</body>
+</html>

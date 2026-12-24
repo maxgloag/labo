@@ -1,0 +1,45 @@
+name: automerge
+
+# Turns on GitHub auto-merge for PRs of the owner. GitHub itself holds the line: the ruleset on main
+# needs the tests and, for owned files, the code owner review (see README). Never use pull_request_target here.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    name: automerge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'maxgloag' &&
+      !github.event.pull_request.draft
+    steps:
+      # Closed by default: without the ruleset, or without CODEOWNERS already on main, auto-merge would merge
+      # with nothing to hold it back.
+      - name: Check the ruleset and CODEOWNERS on main
+        id: ruleset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if rules=$(gh api "repos/$REPO/rules/branches/main") && echo "$rules" | jq -e '
+            any(.[]; .type == "pull_request" and .parameters.require_code_owner_review == true)
+            and any(.[]; .type == "required_status_checks" and any(.parameters.required_status_checks[]; .context == "tests"))
+          ' > /dev/null && gh api "repos/$REPO/contents/.github/CODEOWNERS?ref=main" > /dev/null; then
+            echo "safe=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Ruleset (code owner review + tests check) or CODEOWNERS missing on main: auto-merge not enabled."
+          fi
+      - name: Enable auto-merge
+        if: steps.ruleset.outputs.safe == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge "$PR_URL" --auto --squash

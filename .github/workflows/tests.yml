@@ -1,0 +1,34 @@
+name: tests
+
+on:
+  # Only PRs to main: checked against another branch, a commit would keep a green check that means nothing for main.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # HEAD is the merge commit GitHub builds for the PR, HEAD^1 is main.
+      - name: Check the PR stays in its lane
+        if: github.event_name == 'pull_request'
+        run: node scripts/scope.mjs
+      - run: npm ci --ignore-scripts
+      - run: node --test tests/scope.test.mjs
+      - run: npx playwright install --with-deps chromium webkit
+      # An app test is code of the PR: loaded with the shared tests, it could switch them off. So they run alone first.
+      - name: Shared tests
+        run: npx playwright test tests/base.spec.js tests/home.spec.js tests/modele.spec.js
+      - name: Tests of the apps
+        run: npx playwright test tests/apps/ --pass-with-no-tests
